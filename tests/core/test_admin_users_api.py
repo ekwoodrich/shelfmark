@@ -1401,6 +1401,7 @@ class TestAdminSearchPreferences:
             "SEARCH_MODE",
             "BOOK_LANGUAGE",
             "DEFAULT_CONTENT_TYPE",
+            "METADATA_DEDUPE_MODE",
             "SHOW_COMBINED_SELECTOR",
             "FORCE_COMBINED_SEARCH",
             "METADATA_PROVIDER",

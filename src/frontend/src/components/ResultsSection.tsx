@@ -4,6 +4,7 @@ import { useSearchMode } from '../contexts/SearchModeContext';
 import { SORT_OPTIONS } from '../data/filterOptions';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import type { Book, ButtonStateInfo, SortOption } from '../types';
+import type { DedupeSummary } from '../hooks/useSearch';
 import type { PendingRequestKeys } from '../utils/requestedBooks';
 import { NO_PENDING_REQUESTS } from '../utils/requestedBooks';
 import { Dropdown } from './Dropdown';
@@ -41,6 +42,10 @@ interface ResultsSectionProps {
   resultsSourceUrl?: string;
   /** Results with a request still awaiting a decision, from the sidebar's records. */
   pendingRequests?: PendingRequestKeys;
+  /** What metadata-search duplicate collapsing removed from this result set. */
+  dedupeSummary?: DedupeSummary | null;
+  /** Re-run this search with duplicates shown (one-off, does not change the setting). */
+  onShowAllResults?: () => void;
 }
 
 export const ResultsSection = ({
@@ -63,6 +68,8 @@ export const ResultsSection = ({
   onShowToast,
   resultsSourceUrl,
   pendingRequests = NO_PENDING_REQUESTS,
+  dedupeSummary,
+  onShowAllResults,
 }: ResultsSectionProps) => {
   const { searchMode } = useSearchMode();
   const activeViewClasses =
@@ -292,6 +299,28 @@ export const ResultsSection = ({
         </div>
       )}
       {books.length === 0 && <div className="mt-4 text-sm opacity-80">No results found.</div>}
+
+      {/* Duplicate-collapsing report: only when this search actually merged something.
+          "Show all results" re-requests this list without collapsing; the setting stays. */}
+      {dedupeSummary && dedupeSummary.removed > 0 && onShowAllResults && (
+        <div className="mt-6 flex flex-col gap-3 rounded-xl border border-(--border-muted) bg-(--bg-soft) px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-(--text-muted)">
+            <span className="font-medium text-(--text)">
+              {dedupeSummary.removed} duplicate{' '}
+              {dedupeSummary.removed === 1 ? 'result' : 'results'}
+            </span>{' '}
+            merged into {dedupeSummary.after} {dedupeSummary.after === 1 ? 'title' : 'titles'} —{' '}
+            {dedupeSummary.before} results would have been shown without merging.
+          </p>
+          <button
+            type="button"
+            onClick={onShowAllResults}
+            className="shrink-0 self-start rounded-lg border border-(--border-muted) px-3 py-1.5 font-medium transition-colors hover:bg-(--hover-surface) sm:self-auto"
+          >
+            Show all results
+          </button>
+        </div>
+      )}
 
       {/* Load More button (universal mode pagination) */}
       {searchMode === 'universal' && hasMore && onLoadMore && (

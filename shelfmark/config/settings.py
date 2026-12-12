@@ -634,6 +634,42 @@ def search_mode_settings() -> list[SettingsField]:
             user_overridable=True,
         ),
         SelectField(
+            key="METADATA_DEDUPE_MODE",
+            label="Duplicate Metadata Results",
+            description=(
+                "Metadata providers keep more than one record for some books, so a search "
+                "can show the same book twice with different ratings. Merge them into one "
+                "card. The release list is identical either way."
+            ),
+            options=[
+                {
+                    "value": "exact",
+                    "label": "Merge exact duplicates",
+                    "description": (
+                        "Only merges records with the same title, subtitle, author and year. "
+                        "Safest: never hides editions, adaptations or numbered volumes."
+                    ),
+                },
+                {
+                    "value": "with_subtitle",
+                    "label": "Merge exact and subtitle matches",
+                    "description": (
+                        "Also merges a bare title with the same title carrying its own "
+                        "subtitle, when the years agree and the subtitle is not a different "
+                        "product (graphic novel, manga, volume, abridged, study guide...)."
+                    ),
+                },
+                {
+                    "value": "off",
+                    "label": "Off",
+                    "description": "Show every provider result separately, duplicates included.",
+                },
+            ],
+            default="exact",
+            show_when={"field": "SEARCH_MODE", "value": "universal"},
+            user_overridable=True,
+        ),
+        SelectField(
             key="AA_DEFAULT_SORT",
             label="Default Sort Order",
             description="Default sort order for search results.",

@@ -40,6 +40,7 @@ interface UseSearchReturn {
     searchMode?: SearchMode;
     providerOverride?: string;
     sort?: string;
+    dedupeOverride?: 'off';
   }) => Promise<void>;
   handleResetSearch: (config: AppConfig | null) => void;
   resetSortFilter: () => void;
@@ -58,6 +59,15 @@ interface UseSearchReturn {
   // Source URL and title for the current result set (e.g. Hardcover list page)
   resultsSourceUrl: string | undefined;
   resultsSourceTitle: string | undefined;
+  // Metadata duplicate collapsing: what the last search merged, and a one-off opt-out
+  dedupeSummary: DedupeSummary | null;
+  showAllDuplicates: () => Promise<void>;
+}
+
+export interface DedupeSummary {
+  removed: number;
+  before: number;
+  after: number;
 }
 
 export function useSearch(options: UseSearchOptions): UseSearchReturn {
@@ -98,6 +108,9 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
   const [directTotalResults, setDirectTotalResults] = useState<number | string | null>(null);
   const [resultsSourceUrl, setResultsSourceUrl] = useState<string | undefined>();
   const [resultsSourceTitle, setResultsSourceTitle] = useState<string | undefined>();
+  // Merge report for the current card list. Cleared by a new search, a reset, or the
+  // one-off "show all results" request.
+  const [dedupeSummary, setDedupeSummary] = useState<DedupeSummary | null>(null);
 
   // Store last search params for loadMore
   const lastSearchParamsRef = useRef<{
@@ -106,6 +119,7 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
     fieldValues: SearchFieldValues;
     providerOverride?: string;
     contentType: ContentType;
+    dedupeOverride?: 'off';
   } | null>(null);
 
   const updateAdvancedFilters = useCallback((updates: Partial<AdvancedFilterState>) => {
@@ -182,6 +196,7 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
       searchMode: searchModeOverride,
       providerOverride,
       sort,
+      dedupeOverride,
     }: {
       query: string;
       config: AppConfig | null;
@@ -190,6 +205,7 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
       searchMode?: SearchMode;
       providerOverride?: string;
       sort?: string;
+      dedupeOverride?: 'off';
     }) => {
       const effectiveContentType = contentTypeOverride ?? contentType;
       const searchMode = (searchModeOverride ?? config?.search_mode) || 'universal';
@@ -214,6 +230,7 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
           setCurrentPage(1);
           setResultsSourceUrl(undefined);
           setResultsSourceTitle(undefined);
+          setDedupeSummary(null);
           lastSearchParamsRef.current = null;
           return;
         }
@@ -227,6 +244,7 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
         setHasMore(false);
         setTotalFound(0);
         setDirectTotalResults(null);
+        setDedupeSummary(null);
 
         try {
           const result = await searchMetadata(
@@ -237,6 +255,7 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
             1,
             effectiveContentType,
             providerOverride,
+            dedupeOverride,
           );
           if (result.books.length > 0) {
             setBooks(result.books);
@@ -244,6 +263,15 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
             setTotalFound(result.totalFound);
             setResultsSourceUrl(result.sourceUrl);
             setResultsSourceTitle(result.sourceTitle);
+            setDedupeSummary(
+              result.dedupe && result.dedupe.removed > 0
+                ? {
+                    removed: result.dedupe.removed,
+                    before: result.dedupe.before,
+                    after: result.dedupe.after,
+                  }
+                : null,
+            );
             // Replace URL in search input with list title for display
             if (result.sourceTitle && searchQuery) {
               setSearchInput(result.sourceTitle);
@@ -255,6 +283,7 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
               fieldValues: effectiveFieldValues,
               providerOverride,
               contentType: effectiveContentType,
+              dedupeOverride,
             };
           } else {
             setBooks([]);
@@ -262,6 +291,7 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
             setTotalFound(0);
             setResultsSourceUrl(undefined);
             setResultsSourceTitle(undefined);
+            setDedupeSummary(null);
             showToast('No results found', 'error');
           }
         } catch (error) {
@@ -348,6 +378,7 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
       setDirectTotalResults(null);
       setResultsSourceUrl(undefined);
       setResultsSourceTitle(undefined);
+      setDedupeSummary(null);
       lastSearchParamsRef.current = null;
     },
     [onSearchReset],
@@ -367,6 +398,7 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
         fieldValues,
         providerOverride,
         contentType: searchContentType,
+        dedupeOverride,
       } = lastSearchParamsRef.current;
       const nextPage = currentPage + 1;
 
@@ -381,11 +413,25 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
           nextPage,
           searchContentType,
           providerOverride,
+          dedupeOverride,
         );
         if (result.books.length > 0) {
           setBooks((prev) => [...prev, ...result.books]);
           setHasMore(result.hasMore);
           setCurrentPage(nextPage);
+          // Fold this page's merge report into the notice for the whole list.
+          if (result.dedupe) {
+            const page = result.dedupe;
+            setDedupeSummary((prev) => {
+              const removed = (prev?.removed ?? 0) + page.removed;
+              if (removed === 0) return null;
+              return {
+                removed,
+                before: (prev?.before ?? 0) + page.before,
+                after: (prev?.after ?? 0) + page.after,
+              };
+            });
+          }
         } else {
           setHasMore(false);
         }
@@ -397,6 +443,27 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
     },
     [currentPage, hasMore, isLoadingMore, handleSearchError],
   );
+
+  // One-off "show all results": re-run the current search with duplicate collapsing
+  // disabled for this request. The saved setting is untouched and the next search uses
+  // it again.
+  const showAllDuplicates = useCallback(async () => {
+    const params = lastSearchParamsRef.current;
+    if (!params) return;
+    const queryParams = new URLSearchParams({ query: params.query });
+    if (params.sort && params.sort !== 'relevance') {
+      queryParams.set('sort', params.sort);
+    }
+    await handleSearch({
+      query: queryParams.toString(),
+      config: null,
+      fieldValues: params.fieldValues,
+      searchMode: 'universal',
+      providerOverride: params.providerOverride,
+      sort: params.sort,
+      dedupeOverride: 'off',
+    });
+  }, [handleSearch]);
 
   return {
     books,
@@ -426,5 +493,7 @@ export function useSearch(options: UseSearchOptions): UseSearchReturn {
     directTotalResults,
     resultsSourceUrl,
     resultsSourceTitle,
+    dedupeSummary,
+    showAllDuplicates,
   };
 }

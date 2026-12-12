@@ -406,6 +406,25 @@ def register_metadata_routes(
                 provider = account_provider
             search_result = provider.search_paginated(options)
 
+            # Collapse records that describe the same book (provider duplicate editions,
+            # or a bare title next to the same title carrying its subtitle). Display-only:
+            # the release search uses the metadata fields, not the provider record id.
+            from shelfmark.metadata_providers.duplicates import (
+                MODE_OFF,
+                merge_duplicate_works,
+                normalize_mode,
+            )
+
+            dedupe_mode = normalize_mode(
+                app_config.get("METADATA_DEDUPE_MODE", "exact", user_id=db_user_id)
+            )
+            # A one-off "show all results" from the UI overrides the setting for this
+            # request only; the saved setting is left untouched.
+            if str(request.args.get("dedupe", "")).strip().lower() == "off":
+                dedupe_mode = MODE_OFF
+            dedupe = merge_duplicate_works(search_result.books, dedupe_mode)
+            search_result.books = dedupe.books
+
             # Convert BookMetadata objects to dicts
             books_data = [asdict(book) for book in search_result.books]
 
@@ -426,6 +445,14 @@ def register_metadata_routes(
                 "page": search_result.page,
                 "total_found": search_result.total_found,
                 "has_more": search_result.has_more,
+                # What the collapse did on this page: the UI reports it after the cards
+                # and offers a one-off "show all" request.
+                "dedupe": {
+                    "mode": dedupe_mode,
+                    "removed": dedupe.removed,
+                    "before": dedupe.before,
+                    "after": dedupe.after,
+                },
             }
             if search_result.source_url:
                 response_data["source_url"] = search_result.source_url

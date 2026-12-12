@@ -515,6 +515,8 @@ function App() {
     totalFound,
     directTotalResults,
     resultsSourceUrl,
+    dedupeSummary,
+    showAllDuplicates,
   } = useSearch({
     showToast,
     setIsAuthenticated,
@@ -2700,6 +2702,10 @@ function App() {
             onShowToast={showToast}
             resultsSourceUrl={resultsSourceUrl}
             pendingRequests={pendingRequests}
+            dedupeSummary={dedupeSummary}
+            onShowAllResults={() => {
+              void showAllDuplicates();
+            }}
           />
 
           {selectedBook && (

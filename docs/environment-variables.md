@@ -449,6 +449,7 @@ Audiobook formats to include in search results. ZIP/RAR archives are extracted a
 | `SEARCH_MODE` | How you want to search for and download books. | string (choice) | `universal` |
 | `BOOK_LANGUAGE` | Default language filter for searches. Users can override this for their own account. | string (comma-separated) | `en` |
 | `DEFAULT_CONTENT_TYPE` | Which tab the search page opens on. Users can override this for their own account, and a browser that has already picked a tab keeps its choice. | string (choice) | `ebook` |
+| `METADATA_DEDUPE_MODE` | Metadata providers keep more than one record for some books, so a search can show the same book twice with different ratings. Merge them into one card. The release list is identical either way. | string (choice) | `exact` |
 | `AA_DEFAULT_SORT` | Default sort order for search results. | string (choice) | _empty string_ |
 | `SHOW_RELEASE_SOURCE_LINKS` | Show clickable release-source links in release and details modals. Metadata provider links stay enabled. | boolean | `true` |
 | `SHOW_COMBINED_SELECTOR` | Show the option to search for and download both a book and audiobook together. | boolean | `true` |
@@ -493,6 +494,16 @@ Which tab the search page opens on. Users can override this for their own accoun
 - **Type:** string (choice)
 - **Default:** `ebook`
 - **Options:** `ebook` (Ebook), `audiobook` (Audiobook)
+
+#### `METADATA_DEDUPE_MODE`
+
+**Duplicate Metadata Results**
+
+Metadata providers keep more than one record for some books, so a search can show the same book twice with different ratings. Merge them into one card. The release list is identical either way.
+
+- **Type:** string (choice)
+- **Default:** `exact`
+- **Options:** `exact` (Merge exact duplicates), `with_subtitle` (Merge exact and subtitle matches), `off` (Off)
 
 #### `AA_DEFAULT_SORT`
 

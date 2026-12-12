@@ -296,6 +296,13 @@ export const searchBooks = async (
 };
 
 // Metadata search response type (internal)
+interface MetadataDedupeInfo {
+  mode: string;
+  removed: number;
+  before: number;
+  after: number;
+}
+
 interface MetadataSearchResponse {
   books: MetadataBookData[];
   provider: string;
@@ -305,6 +312,7 @@ interface MetadataSearchResponse {
   has_more?: boolean;
   source_url?: string;
   source_title?: string;
+  dedupe?: MetadataDedupeInfo;
 }
 
 // Metadata search result with pagination info
@@ -315,6 +323,7 @@ interface MetadataSearchResult {
   hasMore: boolean;
   sourceUrl?: string;
   sourceTitle?: string;
+  dedupe?: MetadataDedupeInfo;
 }
 
 export interface DynamicFieldOption {
@@ -348,6 +357,7 @@ export const searchMetadata = async (
   page: number = 1,
   contentType: string = 'ebook',
   provider?: string,
+  dedupeOverride?: 'off',
 ): Promise<MetadataSearchResult> => {
   const hasFields = Object.values(fields).some((v) => v !== '' && v !== false);
 
@@ -365,6 +375,9 @@ export const searchMetadata = async (
   params.set('content_type', contentType);
   if (provider) {
     params.set('provider', provider);
+  }
+  if (dedupeOverride) {
+    params.set('dedupe', dedupeOverride);
   }
 
   // Add custom search field values
@@ -385,6 +398,7 @@ export const searchMetadata = async (
     hasMore: response.has_more || false,
     sourceUrl: response.source_url,
     sourceTitle: response.source_title,
+    dedupe: response.dedupe,
   };
 };
 
