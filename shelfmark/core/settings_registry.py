@@ -1558,11 +1558,16 @@ def update_settings(tab_name: str, values: dict[str, Any]) -> dict[str, Any]:
             skipped_env.append(key)
             continue
 
-        # Handle password fields - only update if a new value is provided
-        if isinstance(field, PasswordField) and not value:
-            continue
+        # Password fields: a null value is the UI's explicit Reset (store empty so the
+        # secret is removed); an empty string still means "keep what is stored".
+        value_to_save = value
+        if isinstance(field, PasswordField):
+            if value is None:
+                value_to_save = ""
+            elif not value:
+                continue
 
-        values_to_save[key] = value
+        values_to_save[key] = value_to_save
 
         # Track if this field requires restart
         if getattr(field, "requires_restart", False):

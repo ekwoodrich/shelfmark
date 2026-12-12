@@ -5,8 +5,9 @@ import { SECRET_PLACEHOLDER } from '../../../utils/settingsValues';
 
 interface PasswordFieldProps {
   field: PasswordFieldConfig;
-  value: string;
-  onChange: (value: string) => void;
+  /** `null` means "the stored value is cleared when this tab is saved". */
+  value: string | null;
+  onChange: (value: string | null) => void;
   disabled?: boolean;
   /**
    * Fetches the stored secret that a masked value stands for. The eye button
@@ -27,41 +28,60 @@ export const PasswordField = ({
   const [showPassword, setShowPassword] = useState(false);
   const [revealedValue, setRevealedValue] = useState<string | null>(null);
   const [isRevealing, setIsRevealing] = useState(false);
+  const [confirmingReset, setConfirmingReset] = useState(false);
   // disabled prop is already computed by SettingsContent.getDisabledState()
   const isDisabled = disabled ?? false;
 
-  // A masked value means a secret is stored but was not sent. The input stays
-  // empty until the user reveals it or types a replacement.
-  const isMasked = value === SECRET_PLACEHOLDER;
-  const isRevealed = isMasked && revealedValue !== null;
-  const inputValue = isMasked ? (revealedValue ?? '') : value;
-  const isShowing = showPassword && (!isMasked || isRevealed);
-  // The main settings tab sends the stored value as "" plus a flag and a preview; the
-  // per-user override payloads send the placeholder. Either way, a value is stored.
-  const hasStoredSecret = isMasked || field.hasStoredValue === true;
+  // Three payload shapes reach this component:
+  //  - "" and a stored value: the main settings tab, which also sends hasStoredValue and
+  //    a masked preview; typing replaces the value on save.
+  //  - SECRET_PLACEHOLDER: per-user override payloads; the value is only available through
+  //    the reveal request.
+  //  - null: the user pressed Reset; saving removes the stored value.
+  const isCleared = value === null;
+  const rawValue = typeof value === 'string' ? value : '';
+  const isMasked = rawValue === SECRET_PLACEHOLDER;
+  const storedInPayload = isMasked || field.hasStoredValue === true;
+  const storedSecret = storedInPayload && !isCleared;
   const maskedPreview = field.maskedValue ?? '';
-  const isTypingReplacement = value !== '' && !isMasked;
+  const isTypingReplacement = !isMasked && rawValue !== '';
+  const isRevealed = isMasked && revealedValue !== null;
+  // Shown as read-only text so the key excerpt is visible without offering an edit path:
+  // replacing or removing it takes a deliberate Reset or a typed value.
+  const isReadOnlyMask = storedSecret && !isMasked && !isRevealed && !isTypingReplacement;
+  let displayValue = rawValue;
+  if (isMasked) {
+    displayValue = revealedValue ?? '';
+  } else if (isReadOnlyMask) {
+    displayValue = maskedPreview || SECRET_PLACEHOLDER;
+  }
+  const isShowing = showPassword && !isReadOnlyMask && (!isMasked || isRevealed);
+  const canReset = storedSecret && !isMasked && field.fromEnv !== true && !isDisabled;
 
-  const placeholderText = (() => {
-    if (isMasked) {
-      return isRevealed ? field.placeholder : MASKED_PLACEHOLDER_TEXT;
-    }
-    if (hasStoredSecret && maskedPreview) {
-      return maskedPreview;
-    }
-    return field.placeholder;
-  })();
+  let placeholderText = field.placeholder;
+  if (isMasked && !isRevealed) {
+    placeholderText = MASKED_PLACEHOLDER_TEXT;
+  }
 
-  let storedHint = MASKED_PLACEHOLDER_TEXT;
-  if (isTypingReplacement) {
-    storedHint = 'This replaces the stored value when you save.';
-  } else if (maskedPreview) {
-    storedHint = 'Type a new value to replace it.';
+  let statusKind: 'cleared' | 'replacing' | 'saved' | 'empty' = 'empty';
+  if (isCleared) {
+    statusKind = 'cleared';
+  } else if (isTypingReplacement) {
+    statusKind = 'replacing';
+  } else if (storedSecret) {
+    statusKind = 'saved';
   }
 
   const handleChange = (nextValue: string) => {
     setRevealedValue(null);
     onChange(nextValue);
+  };
+
+  const handleReset = () => {
+    setConfirmingReset(false);
+    setRevealedValue(null);
+    setShowPassword(false);
+    onChange(null);
   };
 
   /**
@@ -88,19 +108,25 @@ export const PasswordField = ({
     setShowPassword(true);
   };
 
+  const badgeBase =
+    'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium tracking-wide uppercase';
+  const neutralButton =
+    'inline-flex items-center rounded border border-(--border-muted) px-1.5 py-0.5 text-[10px] font-medium tracking-wide uppercase transition-colors hover:bg-(--hover-surface)';
+
   return (
     <div className="flex flex-col gap-1.5">
       <div className="relative">
         <input
-          type={isShowing ? 'text' : 'password'}
-          value={inputValue}
+          type={isReadOnlyMask || isShowing ? 'text' : 'password'}
+          value={displayValue}
           onChange={(e) => handleChange(e.target.value)}
           placeholder={placeholderText}
           aria-label={field.label || field.placeholder || 'Password field'}
+          readOnly={isReadOnlyMask}
           disabled={isDisabled}
-          className="w-full rounded-lg border border-(--border-muted) bg-(--bg-soft) px-3 py-2 pr-10 text-sm transition-colors focus:border-sky-500 focus:ring-2 focus:ring-sky-500/50 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full rounded-lg border border-(--border-muted) bg-(--bg-soft) px-3 py-2 pr-10 text-sm transition-colors read-only:cursor-default read-only:bg-(--bg) focus:border-sky-500 focus:ring-2 focus:ring-sky-500/50 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-60"
         />
-        {(isTypingReplacement || isRevealed || onReveal) && (
+        {!isReadOnlyMask && (isTypingReplacement || isRevealed || onReveal) && (
           <button
             type="button"
             onClick={() => {
@@ -151,12 +177,34 @@ export const PasswordField = ({
         )}
       </div>
 
-      {/* Stored-value status. Without it an empty password box looks identical whether a
-          value is saved or not, which reads as "I must have lost it". */}
+      {/* Status row. The stored excerpt lives in the input above; this row only carries
+          state, the deliberate Reset, and hints. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        {hasStoredSecret ? (
+        {statusKind === 'cleared' && (
           <>
-            <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-emerald-700 uppercase dark:bg-emerald-500/15 dark:text-emerald-300">
+            <span
+              className={`${badgeBase} bg-zinc-200 text-zinc-700 dark:bg-zinc-500/20 dark:text-zinc-300`}
+            >
+              Not set
+            </span>
+            <span className="text-(--text-muted)">The saved value is removed when you save.</span>
+          </>
+        )}
+        {statusKind === 'replacing' && (
+          <>
+            <span
+              className={`${badgeBase} bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300`}
+            >
+              Replacing
+            </span>
+            <span className="text-(--text-muted)">Saves when you press Save.</span>
+          </>
+        )}
+        {statusKind === 'saved' && (
+          <>
+            <span
+              className={`${badgeBase} bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300`}
+            >
               <svg
                 className="h-3 w-3"
                 xmlns="http://www.w3.org/2000/svg"
@@ -172,33 +220,54 @@ export const PasswordField = ({
               </svg>
               {field.fromEnv ? 'Set by ENV' : 'Saved'}
             </span>
-            {maskedPreview && (
-              <span className="font-mono text-(--text-muted)" title="Stored value, masked">
-                {maskedPreview}
-              </span>
+            {confirmingReset && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className={`${neutralButton} border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-500/10`}
+                >
+                  Confirm reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingReset(false)}
+                  className={`${neutralButton} text-(--text-muted)`}
+                >
+                  Cancel
+                </button>
+              </>
             )}
-            <span className="text-(--text-muted)">{storedHint}</span>
-          </>
-        ) : (
-          <>
-            <span className="inline-flex items-center gap-1 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-rose-700 uppercase dark:bg-rose-500/15 dark:text-rose-300">
-              <svg
-                className="h-3 w-3"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                aria-hidden="true"
+            {!confirmingReset && canReset && (
+              <button
+                type="button"
+                onClick={() => setConfirmingReset(true)}
+                className={`${neutralButton} text-(--text-muted)`}
               >
-                <path
-                  fillRule="evenodd"
-                  d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              Not set
-            </span>
-            <span className="text-(--text-muted)">No value is stored.</span>
+                Reset
+              </button>
+            )}
           </>
+        )}
+        {statusKind === 'empty' && (
+          <span
+            className={`${badgeBase} bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300`}
+          >
+            <svg
+              className="h-3 w-3"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fillRule="evenodd"
+                d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z"
+                clipRule="evenodd"
+              />
+            </svg>
+            Not set
+          </span>
         )}
       </div>
     </div>

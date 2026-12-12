@@ -274,8 +274,12 @@ export function useSettings(): UseSettingsReturn {
             const value = tabValues[field.key];
             const originalValue = originalTabValues[field.key];
 
-            // Skip empty password fields
-            if (field.type === 'PasswordField' && (!value || value === '')) {
+            // Skip empty password fields; `null` is the explicit Reset signal and must be
+            // sent so the stored value is cleared.
+            if (
+              field.type === 'PasswordField' &&
+              (value === undefined || value === '')
+            ) {
               continue;
             }
 

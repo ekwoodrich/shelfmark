@@ -228,6 +228,45 @@ def test_get_onboarding_config_values_mask_password(monkeypatch):
     assert config["values"]["TEXT_KEY"] == "stored-text"
 
 
+def test_update_settings_clears_a_password_only_when_null_is_sent(monkeypatch):
+    import shelfmark.core.settings_registry as registry
+
+    password_field = PasswordField(key="PW", label="Password")
+    text_field = TextField(key="TEXT", label="Text", default="")
+    tab = SettingsTab(name="test_tab", display_name="Test Tab", fields=[password_field, text_field])
+    saved: dict[str, object] = {}
+
+    monkeypatch.setattr(
+        registry, "get_settings_tab", lambda name: tab if name == "test_tab" else None
+    )
+    monkeypatch.setattr(
+        registry,
+        "get_settings_field_map",
+        lambda tab_name=None: {
+            "PW": (password_field, "test_tab"),
+            "TEXT": (text_field, "test_tab"),
+        },
+    )
+
+    def _capture(name: str, values: dict) -> bool:
+        if name == "test_tab":
+            saved.update(values)
+        return True
+
+    monkeypatch.setattr(registry, "save_config_file", _capture)
+
+    # null = the UI's Reset: the stored secret is replaced with an empty value.
+    result = registry.update_settings("test_tab", {"PW": None})
+    assert result["success"] is True
+    assert saved == {"PW": ""}
+
+    # An empty string still means "keep what is stored", so nothing is written.
+    saved.clear()
+    result = registry.update_settings("test_tab", {"PW": ""})
+    assert result["success"] is True
+    assert saved == {}
+
+
 def test_execute_action_drops_empty_password_from_current_values(monkeypatch):
     password_field = PasswordField(key="PW", label="Password")
     url_field = TextField(key="URL", label="URL", default="")

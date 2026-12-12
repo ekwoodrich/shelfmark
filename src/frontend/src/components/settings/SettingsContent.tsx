@@ -216,7 +216,9 @@ const renderField = (
       return (
         <PasswordField
           field={field}
-          value={toStringValue(value, field.value)}
+          // `null` is the Reset signal (clear the stored value on save), so it must not
+          // fall back to the field's empty default value.
+          value={value === null ? null : toStringValue(value, field.value)}
           onChange={onChange}
           disabled={isDisabled}
         />

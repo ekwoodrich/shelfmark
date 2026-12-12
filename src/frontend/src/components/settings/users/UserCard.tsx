@@ -99,7 +99,14 @@ const renderPasswordField = (
   onChange: (value: string) => void,
 ) => (
   <FieldWrapper field={field}>
-    <PasswordField field={field} value={value} onChange={onChange} />
+    <PasswordField
+      field={field}
+      value={value}
+      onChange={(next) => {
+        // These payloads are masked placeholders; Reset is not offered here.
+        if (next !== null) onChange(next);
+      }}
+    />
   </FieldWrapper>
 );
 

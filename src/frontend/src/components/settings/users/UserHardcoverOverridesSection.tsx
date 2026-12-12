@@ -77,7 +77,10 @@ export const UserHardcoverOverridesSection = ({
         <PasswordField
           field={tokenField}
           value={tokenValue}
-          onChange={(value) => setUserSettings((prev) => ({ ...prev, [TOKEN_KEY]: value }))}
+          onChange={(next) => {
+            if (next === null) return;
+            setUserSettings((prev) => ({ ...prev, [TOKEN_KEY]: next }));
+          }}
           disabled={isLocked}
           onReveal={onRevealSecret ? () => onRevealSecret(TOKEN_KEY) : undefined}
         />
