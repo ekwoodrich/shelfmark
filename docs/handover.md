@@ -26,6 +26,8 @@ Local checkout: `~/projects/shelfmark` (moved out of `~/projects/public` on 2026
 | `e80e408` | feat(search): collapse duplicate metadata results, with a report |
 | `8c7afc4` | feat(search): combine reader counts across merged metadata duplicates |
 | `8e363fd` | feat(settings): show whether a password field has a stored value |
+| `daa0308` | fix(settings): keep the stored key's real length in the masked preview |
+| `ca769e2` | feat(settings): reset a saved password deliberately, show the mask in place |
 
 They sit on top of upstream `088de91`. Upstream moves; rebase rather than merge:
 
@@ -181,7 +183,7 @@ again. Counts accumulate across *Load more* pages.
 **Tested behaviour on live data** (`with_subtitle`): Much Too Promised Land 2→1, Great
 Gatsby 25→19, Sapiens 25→21, Dune 25→23, 1984 25→25 (manga/adaptations left alone).
 
-### 4. Password fields show their stored state (commit `8e363fd`)
+### 4. Password fields show their stored state (commits `8e363fd`, `daa0308`, `ca769e2`)
 
 **Problem reported.** The Account Donator Key field always rendered blank, even with a key
 configured and in use. There was no way to tell "saved" from "missing" without digging into
@@ -204,18 +206,31 @@ nothing but the empty string. So the UI had no state to show.
   "is this my key?" check easier). Values of 9-12 characters show two and two, and eight or
   fewer are dots only.
 
-`PasswordField.tsx` renders a green **Saved** chip (or **Set by ENV** when the value comes
-from the environment) with the masked preview, or a rose **Not set** chip when empty, and
-uses the masked preview as the input placeholder. Typing a new value shows "this replaces
-the stored value when you save". The stored value is still `""` in the form, so saving
-untouched sends nothing and cannot overwrite the secret (the backend already skipped empty
-password values); the placeholder is display-only.
+**UI behaviour (`PasswordField.tsx`).**
 
-The eye button now only renders when it can do something (a reveal handler exists, a value
-was revealed, or the user typed text), instead of appearing on empty global fields.
+- A stored value renders as the **read-only masked excerpt inside the input** — not a
+  placeholder — so state and key excerpt are both visible without offering an edit path.
+  Editing takes either typing over it or pressing Reset.
+- A green **Saved** chip (or **Set by ENV**) sits under the field, with a **Reset** chip
+  beside it. Reset asks for confirmation inline (**Confirm reset** / **Cancel**) before
+  clearing; confirmation is a second click, not a modal.
+- Reset marks the field cleared (`null` in the form). The input becomes editable and empty,
+  a zinc **Not set** chip appears with "The saved value is removed when you save", and the
+  clear only happens when the tab is saved.
+- Typing a replacement shows a sky **Replacing** chip, "Saves when you press Save".
+- The eye button only renders when it can do something (a reveal handler exists, a value
+  was revealed, or the user typed text).
+
+**Clear semantics (backend).** `update_settings()` now interprets a `null` value for a
+`PasswordField` as an explicit clear and stores `""`; an empty string still means "keep what
+is stored", and untouched fields are still left out of the payload entirely
+(`useSettings.saveTab` skips `undefined`/`""` but now sends `null`). Verified end-to-end
+against a scratch copy of `/config`: `null` → stored key becomes `""` and the field reports
+`hasStoredValue: false`; the real key was untouched during testing.
 
 Global settings still have no "reveal the whole secret" path — the masked preview is the
-verification affordance by design. Per-user override sections keep their reveal endpoint.
+verification affordance by design. Per-user override sections keep their reveal endpoint and
+do not offer Reset (null is guarded out there).
 
 ## Settings added by this fork
 
@@ -349,10 +364,11 @@ representative chosen by the merge must be a real provider id (it always is).
   `uv run` recreates it.
 - **Generated docs pick up local config.** Always regenerate with a clean `CONFIG_DIR`.
 - **Password-field payloads.** Global settings send `value: ""` plus `hasStoredValue` and
-  `maskedValue`; per-user override payloads send `SECRET_PLACEHOLDER` instead. Both are
-  treated as "a value is stored", and both are skipped on save when untouched. Do not
-  start echoing real secrets into either path to fix a display problem — extend the preview
-  or add an explicit reveal endpoint instead.
+  `maskedValue`; per-user override payloads send `SECRET_PLACEHOLDER` instead. Both mean
+  "a value is stored"; untouched fields are skipped on save. `null` is reserved for the
+  UI's Reset and is the only way to clear a stored password through `update_settings`.
+  Do not start echoing real secrets into either path to fix a display problem — extend the
+  preview or add an explicit reveal endpoint instead.
 
 ## Where things live
 
