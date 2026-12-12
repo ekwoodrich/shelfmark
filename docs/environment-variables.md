@@ -3214,6 +3214,7 @@ Filter DNB results by Default Book Languages: each user's own setting, else the 
 | `DIRECT_DOWNLOAD_ENABLED` | Show Direct Download in release-source lists and allow Direct mode searches. Add your own mirror URLs in the Mirrors tab before using it. | boolean | `false` |
 | `DIRECT_DOWNLOAD_LANGUAGE_FROM_PATH` | When language metadata is missing or unknown, parse the distant path (file path shown in search results) for language tags like [BD FR] or [En]. Also enables local language filtering so lgli files without AA language metadata are not excluded before the distant path can be checked. | boolean | `false` |
 | `AA_DONATOR_KEY` | Enables fast download access on AA. Get this from your donator account page. | string (secret) | _none_ |
+| `AA_FAST_SEARCH` | Search Anna's Archive signed in with your donator key, which skips the bot check that otherwise needs a browser solve first. | boolean | `true` |
 | `FAST_SOURCES_DISPLAY` | Always tried first, no waiting or bypass required. | JSON array | _see UI for defaults_ |
 | `SOURCE_PRIORITY` | Fallback sources, may have waiting. Requires bypasser. Drag to reorder. | JSON array | _see UI for defaults_ |
 | `MAX_RETRY` | Maximum retry attempts for failed downloads. | number | `10` |
@@ -3258,6 +3259,15 @@ Enables fast download access on AA. Get this from your donator account page.
 
 - **Type:** string (secret)
 - **Default:** _none_
+
+#### `AA_FAST_SEARCH`
+
+**AA Fast Search**
+
+Search Anna's Archive signed in with your donator key, which skips the bot check that otherwise needs a browser solve first.
+
+- **Type:** boolean
+- **Default:** `true`
 
 #### `FAST_SOURCES_DISPLAY`
 

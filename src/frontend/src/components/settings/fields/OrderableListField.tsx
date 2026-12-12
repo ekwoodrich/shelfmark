@@ -12,6 +12,11 @@ interface OrderableListFieldProps {
   value: OrderableListItem[];
   onChange: (value: OrderableListItem[]) => void;
   disabled?: boolean;
+  // Values behind a nested toggle (e.g. AA_FAST_SEARCH lives inside the AA Fast
+  // Downloads item). Omitted where there is no save path, as in onboarding: the
+  // nested toggle is then not rendered at all.
+  allValues?: Record<string, unknown>;
+  onKeyChange?: (key: string, value: unknown) => void;
 }
 
 // Represents where the drop indicator should appear
@@ -53,6 +58,8 @@ export const OrderableListField = ({
   value,
   onChange,
   disabled,
+  allValues,
+  onKeyChange,
 }: OrderableListFieldProps) => {
   const isDisabled = disabled ?? false;
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -213,6 +220,9 @@ export const OrderableListField = ({
         const isItemDisabled = isDisabled || item.isLocked;
         const isPinned = item.isPinned ?? false;
         const showIndicatorBefore = dropGapIndex === index;
+        const nested = item.nested;
+        const nestedEnabled = nested ? allValues?.[nested.key] === true : false;
+        const showNested = Boolean(nested && item.enabled && !item.isLocked && onKeyChange);
 
         let dragStateClassName = 'cursor-grab';
         if (isDragging) {
@@ -242,92 +252,131 @@ export const OrderableListField = ({
               onDragOver={(e) => handleDragOver(e, index)}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              className={`flex items-center gap-3 rounded-lg border border-(--border-muted) p-3 transition-all duration-150 ${dragStateClassName} ${hoverStateClassName}`}
+              className={`rounded-lg border border-(--border-muted) transition-all duration-150 ${dragStateClassName} ${hoverStateClassName}`}
             >
-              {/* Reorder Controls - hidden for pinned items */}
-              {!isPinned ? (
-                <div className="-my-1 flex shrink-0 flex-col">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      moveItem(index, 'up');
-                    }}
-                    disabled={!canMoveUp(index)}
-                    className={`rounded p-1.5 transition-colors sm:p-0.5 ${
-                      !canMoveUp(index)
-                        ? 'cursor-not-allowed text-gray-300 dark:text-gray-600'
-                        : 'text-gray-400 hover:text-gray-600 sm:hover:bg-gray-100 dark:hover:text-gray-300 sm:dark:hover:bg-gray-700'
-                    } `}
-                    aria-label="Move up"
-                  >
-                    <svg
-                      className="h-5 w-5 sm:h-4 sm:w-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
+              <div className="flex items-center gap-3 p-3">
+                {/* Reorder Controls - hidden for pinned items */}
+                {!isPinned ? (
+                  <div className="-my-1 flex shrink-0 flex-col">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        moveItem(index, 'up');
+                      }}
+                      disabled={!canMoveUp(index)}
+                      className={`rounded p-1.5 transition-colors sm:p-0.5 ${
+                        !canMoveUp(index)
+                          ? 'cursor-not-allowed text-gray-300 dark:text-gray-600'
+                          : 'text-gray-400 hover:text-gray-600 sm:hover:bg-gray-100 dark:hover:text-gray-300 sm:dark:hover:bg-gray-700'
+                      } `}
+                      aria-label="Move up"
                     >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      moveItem(index, 'down');
-                    }}
-                    disabled={!canMoveDown(index)}
-                    className={`rounded p-1.5 transition-colors sm:p-0.5 ${
-                      !canMoveDown(index)
-                        ? 'cursor-not-allowed text-gray-300 dark:text-gray-600'
-                        : 'text-gray-400 hover:text-gray-600 sm:hover:bg-gray-100 dark:hover:text-gray-300 sm:dark:hover:bg-gray-700'
-                    } `}
-                    aria-label="Move down"
-                  >
-                    <svg
-                      className="h-5 w-5 sm:h-4 sm:w-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
+                      <svg
+                        className="h-5 w-5 sm:h-4 sm:w-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        moveItem(index, 'down');
+                      }}
+                      disabled={!canMoveDown(index)}
+                      className={`rounded p-1.5 transition-colors sm:p-0.5 ${
+                        !canMoveDown(index)
+                          ? 'cursor-not-allowed text-gray-300 dark:text-gray-600'
+                          : 'text-gray-400 hover:text-gray-600 sm:hover:bg-gray-100 dark:hover:text-gray-300 sm:dark:hover:bg-gray-700'
+                      } `}
+                      aria-label="Move down"
                     >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-                </div>
-              ) : (
-                <div className="w-5 shrink-0 sm:w-4" />
-              )}
-
-              {/* Label and Description */}
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium">{item.label}</div>
-                {item.description && (
-                  <div className="mt-0.5 text-xs text-(--text-muted)">{item.description}</div>
-                )}
-                {item.isLocked && item.disabledReason && (
-                  <div className="mt-0.5 flex items-center gap-1 text-xs text-amber-500">
-                    <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
-                      <path
-                        fillRule="evenodd"
-                        d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                    {item.disabledReason}
+                      <svg
+                        className="h-5 w-5 sm:h-4 sm:w-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
                   </div>
+                ) : (
+                  <div className="w-5 shrink-0 sm:w-4" />
                 )}
+
+                {/* Label and Description */}
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-medium">{item.label}</div>
+                  {item.description && (
+                    <div className="mt-0.5 text-xs text-(--text-muted)">{item.description}</div>
+                  )}
+                  {item.isLocked && item.disabledReason && (
+                    <div className="mt-0.5 flex items-center gap-1 text-xs text-amber-500">
+                      <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
+                        <path
+                          fillRule="evenodd"
+                          d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                      {item.disabledReason}
+                    </div>
+                  )}
+                </div>
+
+                {/* Toggle Switch */}
+                <div className="shrink-0">
+                  <ToggleSwitch
+                    checked={item.enabled && !item.isLocked}
+                    onChange={() => toggleItem(index)}
+                    disabled={isItemDisabled}
+                  />
+                </div>
               </div>
 
-              {/* Toggle Switch */}
-              <div className="shrink-0">
-                <ToggleSwitch
-                  checked={item.enabled && !item.isLocked}
-                  onChange={() => toggleItem(index)}
-                  disabled={isItemDisabled}
-                />
-              </div>
+              {/* Nested toggle: only while the parent entry is on, and only where the
+                  settings form can save its key. */}
+              {showNested && nested && (
+                <div className="border-t border-(--border-muted) px-3 py-3">
+                  <div className="flex items-center gap-3 sm:pl-6">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium">{nested.label}</div>
+                      {nested.description && (
+                        <div className="mt-0.5 text-xs text-(--text-muted)">
+                          {nested.description}
+                        </div>
+                      )}
+                      {nested.disabled && nested.disabledReason && (
+                        <div className="mt-0.5 flex items-center gap-1 text-xs text-amber-500">
+                          <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
+                            <path
+                              fillRule="evenodd"
+                              d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                              clipRule="evenodd"
+                            />
+                          </svg>
+                          {nested.disabledReason}
+                        </div>
+                      )}
+                    </div>
+                    <div className="shrink-0">
+                      <ToggleSwitch
+                        checked={nestedEnabled && nested.disabled !== true}
+                        onChange={(checked) => onKeyChange?.(nested.key, checked)}
+                        disabled={isDisabled || nested.disabled === true}
+                        ariaLabel={nested.label}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         );

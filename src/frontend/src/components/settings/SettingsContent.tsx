@@ -278,6 +278,8 @@ const renderField = (
           value={isOrderableListItemArray(value) ? value : field.value}
           onChange={onChange}
           disabled={isDisabled}
+          allValues={allValues}
+          onKeyChange={onChange}
         />
       );
     case 'ActionButton':

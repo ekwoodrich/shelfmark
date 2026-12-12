@@ -1666,6 +1666,20 @@ def _get_fast_source_options() -> list[dict[str, str | bool | int | None]]:
             "isPinned": True,
             "isLocked": aa_fast_reason is not None,
             "disabledReason": aa_fast_reason,
+            # Shown as a nested toggle inside this item, only while it is enabled. The
+            # value is a separate setting (AA_FAST_SEARCH) so the key can be absent,
+            # rejected or removed without touching the download checkbox.
+            "nested": {
+                "key": "AA_FAST_SEARCH",
+                "label": "AA Fast Search",
+                "description": (
+                    "Search as a signed-in donator so Anna's Archive serves results "
+                    "directly instead of showing a bot check. Falls back to the normal "
+                    "bypass if the key is rejected or the request is challenged."
+                ),
+                "disabled": not has_donator_key,
+                "disabledReason": None if has_donator_key else "Requires Donator Key",
+            },
         },
         {
             "id": "libgen",
@@ -1783,6 +1797,18 @@ def download_source_settings() -> list[SettingsField]:
             key="AA_DONATOR_KEY",
             label="Account Donator Key",
             description="Enables fast download access on AA. Get this from your donator account page.",
+        ),
+        # Rendered inside the "AA Fast Downloads" item in Fast downloads below, not as its
+        # own row - see the nested descriptor in _get_fast_source_options.
+        CheckboxField(
+            key="AA_FAST_SEARCH",
+            label="AA Fast Search",
+            description=(
+                "Search Anna's Archive signed in with your donator key, which skips the "
+                "bot check that otherwise needs a browser solve first."
+            ),
+            default=True,
+            hidden_in_ui=True,
         ),
         HeadingField(
             key="source_priority_heading",

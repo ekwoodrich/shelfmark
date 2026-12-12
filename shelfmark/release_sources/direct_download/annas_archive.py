@@ -29,6 +29,7 @@ from shelfmark.core.utils import CONTENT_TYPES
 from shelfmark.download import http as downloader
 from shelfmark.download import network
 from shelfmark.release_sources import BrowseRecord
+from shelfmark.release_sources.direct_download import aa_fast_search
 from shelfmark.release_sources.direct_download.common import (
     MIN_VALID_FILE_SIZE as _MIN_VALID_FILE_SIZE,
 )
@@ -584,6 +585,28 @@ def _log_untabled_search_page(url: str, html: str) -> None:
         logger.debug("Could not fingerprint the untabled search page", exc_info=True)
 
 
+def _fast_search_enabled() -> bool:
+    """Whether the signed-in search path is switched on and has a key to use."""
+    return bool(config.get("AA_FAST_SEARCH", False)) and bool(config.get("AA_DONATOR_KEY", ""))
+
+
+def _fast_search_html(url: str) -> str:
+    """Search as a signed-in member, or "" to use the bypasser as before.
+
+    Empty is the fallback signal: no setting, no key, a rejected key, a challenge or a
+    network error all land here, and every one of them has to degrade to the behaviour
+    that existed before this path did - same results, just the slow way.
+    """
+    if not _fast_search_enabled():
+        return ""
+    key = str(config.get("AA_DONATOR_KEY", "") or "")
+    html = aa_fast_search.fetch_html(url, key)
+    if not html:
+        return ""
+    logger.debug("AA fast search: signed-in fetch answered %s", url)
+    return html
+
+
 def _fetch_search_table(url: str, selector: network.AAMirrorSelector) -> tuple[str, Tag | None]:
     """Fetch the AA search page, reusing one already fetched during this search."""
     cache = _search_page_cache.get()
@@ -615,30 +638,37 @@ def _fetch_search_table_uncached(
         if search_deadline.expired():
             raise SearchUnavailableError(search_deadline.deadline_message())
 
-        # include_response_url is what makes the diagnostics below name the mirror that
-        # actually answered. html_get_page rotates mirrors and follows redirects on its
-        # own, so `attempt_url` is only where this iteration started: #1298's bundle
-        # reported the untabled page against annas-archive.gl when the body had come
-        # from .pk, which is precisely the triage cost #1289 added the line to remove.
-        response = downloader.html_get_page(
-            attempt_url,
-            selector=selector,
-            allow_bypasser_fallback=True,
-            include_response_url=True,
-        )
-        html = html_response_text(response)
-        # Checked on the body, not on `response`: with include_response_url the give-up
-        # shape is the tuple ("", url), and a tuple is truthy.
+        # A signed-in member session skips the DDoS-Guard challenge altogether, so try
+        # that first when the setting is on. Anything short of a real results page comes
+        # back as "" and the bypasser below runs exactly as it always did.
+        html = _fast_search_html(attempt_url)
+        answered_url = attempt_url
         if not html:
-            # Network/mirror exhaustion path bubbles up so API can notify clients.
-            # html_get_page records the concrete give-up reason on the selector; fall
-            # back to the generic line only if nothing was recorded.
-            detail = getattr(selector, "last_failure", None) or (
-                "Network restricted or mirrors are blocked."
+            # include_response_url is what makes the diagnostics below name the mirror that
+            # actually answered. html_get_page rotates mirrors and follows redirects on its
+            # own, so `attempt_url` is only where this iteration started: #1298's bundle
+            # reported the untabled page against annas-archive.gl when the body had come
+            # from .pk, which is precisely the triage cost #1289 added the line to remove.
+            response = downloader.html_get_page(
+                attempt_url,
+                selector=selector,
+                allow_bypasser_fallback=True,
+                include_response_url=True,
             )
-            raise SearchUnavailableError(f"Unable to reach download source. {detail}")
+            html = html_response_text(response)
+            # Checked on the body, not on `response`: with include_response_url the give-up
+            # shape is the tuple ("", url), and a tuple is truthy.
+            if not html:
+                # Network/mirror exhaustion path bubbles up so API can notify clients.
+                # html_get_page records the concrete give-up reason on the selector; fall
+                # back to the generic line only if nothing was recorded.
+                detail = getattr(selector, "last_failure", None) or (
+                    "Network restricted or mirrors are blocked."
+                )
+                raise SearchUnavailableError(f"Unable to reach download source. {detail}")
 
-        answered_url = _html_response_url(response) or attempt_url
+            answered_url = _html_response_url(response) or attempt_url
+
         soup = BeautifulSoup(html, "html.parser")
         table = soup.find("table")
         if isinstance(table, Tag):

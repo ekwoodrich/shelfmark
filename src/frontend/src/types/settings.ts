@@ -111,6 +111,14 @@ export interface OrderableListItem {
   enabled: boolean;
 }
 
+export interface OrderableListNestedToggle {
+  key: string; // Setting key the toggle reads and writes
+  label: string;
+  description?: string;
+  disabled?: boolean; // e.g. the donator key is missing
+  disabledReason?: string;
+}
+
 export interface OrderableListOption {
   id: string;
   label: string;
@@ -118,6 +126,7 @@ export interface OrderableListOption {
   disabledReason?: string; // Explanation when item cannot be enabled
   isLocked?: boolean; // Item cannot be toggled (e.g., missing dependency)
   isPinned?: boolean; // Item cannot be reordered (but can still be toggled if not locked)
+  nested?: OrderableListNestedToggle; // Extra toggle shown inside this item while enabled
 }
 
 export interface OrderableListFieldConfig extends BaseField {
