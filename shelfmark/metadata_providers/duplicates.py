@@ -233,6 +233,34 @@ def _with_fill_ins(book: BookMetadata, others: Sequence[BookMetadata]) -> BookMe
     return replace(book, **changes) if changes else book
 
 
+def _with_combined_readers(book: BookMetadata, cluster: Sequence[BookMetadata]) -> BookMetadata:
+    """Replace the kept record's reader count with the cluster's total.
+
+    Editions of one work each carry their own readers, so keeping only the richest
+    record's count makes a merged card look less popular than its parts. The total is the
+    one number across editions that still means something; a rating is an average, so it
+    stays with the record that was kept.
+    """
+    total = sum(_readers(member) for member in cluster)
+    if total <= 0:
+        return book
+
+    fields = list(book.display_fields)
+    for index, display_field in enumerate(fields):
+        if display_field.label.strip().lower() == "readers":
+            fields[index] = replace(display_field, value=f"{total:,}")
+            return replace(book, display_fields=fields)
+
+    # The kept record has no readers chip but a folded one does: borrow its shape so the
+    # combined count is still shown.
+    for member in cluster:
+        for display_field in member.display_fields:
+            if display_field.label.strip().lower() == "readers":
+                fields.append(replace(display_field, value=f"{total:,}"))
+                return replace(book, display_fields=fields)
+    return book
+
+
 def merge_duplicate_works(books: Sequence[BookMetadata], mode: str = DEFAULT_MODE) -> DedupeResult:
     """Collapse same-work records, keeping the richest one in provider order."""
     mode = normalize_mode(mode)
@@ -271,6 +299,7 @@ def merge_duplicate_works(books: Sequence[BookMetadata], mode: str = DEFAULT_MOD
         groups += 1
         keep = max(indexes, key=lambda i: (_completeness(ordered[i]), -i))
         others = [ordered[i] for i in indexes if i != keep]
-        merged.append(_with_fill_ins(ordered[keep], others))
+        cluster = [ordered[keep], *others]
+        merged.append(_with_combined_readers(_with_fill_ins(ordered[keep], others), cluster))
 
     return DedupeResult(books=merged, before=len(ordered), after=len(merged), groups=groups)

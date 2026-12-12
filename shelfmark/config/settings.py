@@ -639,7 +639,8 @@ def search_mode_settings() -> list[SettingsField]:
             description=(
                 "Metadata providers keep more than one record for some books, so a search "
                 "can show the same book twice with different ratings. Merge them into one "
-                "card. The release list is identical either way."
+                "card; reader counts from the merged records are added together. The "
+                "release list is identical either way."
             ),
             options=[
                 {

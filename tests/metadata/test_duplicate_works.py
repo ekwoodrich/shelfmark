@@ -74,6 +74,38 @@ def test_with_subtitle_folds_the_bare_title_into_the_subtitled_one():
     assert kept.provider_id == "1630341", "the record with the year and rating is kept"
     assert kept.publish_year == 2008
     assert kept.display_fields[0].value == "4.0 (1)"
+    assert kept.display_fields[1].value == "3", "readers from both records are combined (2 + 1)"
+
+
+def test_readers_are_summed_across_the_merged_records():
+    left = book(book_id="1", title="Dune", author="Frank Herbert", year=1965, readers="1,200")
+    right = book(book_id="2", title="Dune", author="Frank Herbert", year=1965, readers="34")
+    third = book(book_id="3", title="Dune", author="Frank Herbert", year=1965, readers="1")
+
+    result = merge_duplicate_works([left, right, third], MODE_EXACT)
+
+    kept = result.books[0]
+    readers = next(f for f in kept.display_fields if f.label == "Readers")
+    assert readers.value == "1,235"
+
+
+def test_a_kept_record_without_a_readers_chip_borrows_the_combined_count():
+    plain = book(book_id="1", title="Dune", author="Frank Herbert", year=1965)
+    with_readers = book(book_id="2", title="Dune", author="Frank Herbert", year=1965, readers="7")
+
+    result = merge_duplicate_works([plain, with_readers], MODE_EXACT)
+
+    readers = [f.value for f in result.books[0].display_fields if f.label == "Readers"]
+    assert readers == ["7"]
+
+
+def test_no_readers_anywhere_adds_no_chip():
+    left = book(book_id="1", title="Dune", author="Frank Herbert", year=1965)
+    right = book(book_id="2", title="Dune", author="Frank Herbert", year=1965)
+
+    result = merge_duplicate_works([left, right], MODE_EXACT)
+
+    assert result.books[0].display_fields == []
 
 
 def test_exact_mode_leaves_the_subtitle_pair_alone():
@@ -117,7 +149,7 @@ def test_exact_mode_merges_identical_titles_and_keeps_the_richest_record():
     assert result.removed == 2
     kept = result.books[0]
     assert kept.provider_id == "1"
-    assert kept.display_fields[1].value == "10,803"
+    assert kept.display_fields[1].value == "10,805", "10,803 + 1 + 1 combined"
     assert kept.publisher == "Scribner", "missing fields are filled from folded records"
 
 
