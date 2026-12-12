@@ -1055,9 +1055,11 @@ def is_value_from_env(field: FieldBase) -> bool:
 def _mask_secret_preview(value: str) -> str:
     """Short preview of a stored secret: enough to recognise, not enough to use.
 
-    Four leading and four trailing characters of a long key make "is this the key from
-    my account page?" answerable at a glance. Short values reveal nothing at all, so a
-    four-character token cannot be reconstructed from its own preview.
+    The mask keeps the secret's length: one bullet per hidden character. Anna's Archive
+    keys are a fixed length, so this leaks nothing that is not already public, and a
+    preview the same size as the key makes "is this the key from my account page?" much
+    easier to answer. Four leading and four trailing characters are shown; shorter values
+    show two and two, and anything eight characters or shorter is dots only.
     """
     secret = value.strip()
     if not secret:
@@ -1065,8 +1067,8 @@ def _mask_secret_preview(value: str) -> str:
     if len(secret) <= 8:
         return "•" * len(secret)
     if len(secret) <= 12:
-        return f"{secret[:2]}…{secret[-2:]}"
-    return f"{secret[:4]}…{secret[-4:]}"
+        return f"{secret[:2]}{'•' * (len(secret) - 4)}{secret[-2:]}"
+    return f"{secret[:4]}{'•' * (len(secret) - 8)}{secret[-4:]}"
 
 
 def serialize_field(

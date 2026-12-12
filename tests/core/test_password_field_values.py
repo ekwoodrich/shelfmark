@@ -47,7 +47,7 @@ def test_serialize_password_field_returns_empty_value(monkeypatch):
     # Presence and a safe preview travel instead of the value, so the UI can say
     # "saved" rather than showing an empty box either way.
     assert serialized["hasStoredValue"] is True
-    assert serialized["maskedValue"] == "su…et"
+    assert serialized["maskedValue"] == "su••••••••et"
 
 
 def test_serialize_password_field_without_a_value_reports_not_set(monkeypatch):
@@ -61,12 +61,18 @@ def test_serialize_password_field_without_a_value_reports_not_set(monkeypatch):
     assert serialized["maskedValue"] == ""
 
 
-def test_mask_preview_never_reveals_a_whole_short_secret():
+def test_mask_preview_keeps_the_secret_length_and_hides_the_middle():
     from shelfmark.core.settings_registry import _mask_secret_preview
 
-    assert _mask_secret_preview("75TfDfeNEL8KcR3ZqXtRY2pDzvsRS") == "75Tf…vsRS"
+    key = "75TfDfeNEL8KcR3ZqXtRY2pDzvsRS"
+    preview = _mask_secret_preview(key)
+    assert preview.startswith("75Tf")
+    assert preview.endswith("vsRS")
+    assert len(preview) == len(key), "an AA key's length is public; the mask should match it"
+    assert preview.count("•") == len(key) - 8
+
     assert _mask_secret_preview("abcdefgh") == "••••••••"
-    assert _mask_secret_preview("abcdefghij") == "ab…ij"
+    assert _mask_secret_preview("abcdefghij") == "ab••••••ij"
     assert _mask_secret_preview("   ") == ""
 
 

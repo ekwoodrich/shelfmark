@@ -197,9 +197,12 @@ nothing but the empty string. So the UI had no state to show.
 **Fix.** Still no secret leaves the server, but the field now carries two extra values:
 
 - `hasStoredValue: bool`
-- `maskedValue: "75Tf…vsRS"` — `_mask_secret_preview()` in `settings_registry.py`: first
-  and last four characters for values longer than 12, first/last two up to 12, and nothing
-  but dots at 8 or fewer, so a short token cannot be reconstructed from its own preview.
+- `maskedValue: "75Tf•••••••••••••••••••••vsRS"` — `_mask_secret_preview()` in
+  `settings_registry.py`: first and last four characters for values longer than 12, with
+  one bullet per hidden character so the preview keeps the secret's real length (an AA key
+  is a fixed length, so this reveals nothing that is not already public and makes the
+  "is this my key?" check easier). Values of 9-12 characters show two and two, and eight or
+  fewer are dots only.
 
 `PasswordField.tsx` renders a green **Saved** chip (or **Set by ENV** when the value comes
 from the environment) with the masked preview, or a rose **Not set** chip when empty, and
