@@ -29,6 +29,7 @@ Use the guides below to set up the app, connect your library tools, and understa
 
 - [Developer Documentation](dev/index.md)
 - [Maintainer Handover](handover.md)
+- [AI Search Selection Size/Cost Estimate](ai-search-estimate.md)
 
 ## Help
 
