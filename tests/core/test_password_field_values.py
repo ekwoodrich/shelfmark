@@ -44,6 +44,30 @@ def test_serialize_password_field_returns_empty_value(monkeypatch):
     assert serialized["key"] == "PASS_KEY"
     assert serialized["value"] == ""
     assert serialized["fromEnv"] is False
+    # Presence and a safe preview travel instead of the value, so the UI can say
+    # "saved" rather than showing an empty box either way.
+    assert serialized["hasStoredValue"] is True
+    assert serialized["maskedValue"] == "su…et"
+
+
+def test_serialize_password_field_without_a_value_reports_not_set(monkeypatch):
+    tab = _settings_tab(monkeypatch, password_value="")
+    field = tab.fields[1]
+
+    serialized = serialize_field(field, "test_tab", include_value=True)
+
+    assert serialized["value"] == ""
+    assert serialized["hasStoredValue"] is False
+    assert serialized["maskedValue"] == ""
+
+
+def test_mask_preview_never_reveals_a_whole_short_secret():
+    from shelfmark.core.settings_registry import _mask_secret_preview
+
+    assert _mask_secret_preview("75TfDfeNEL8KcR3ZqXtRY2pDzvsRS") == "75Tf…vsRS"
+    assert _mask_secret_preview("abcdefgh") == "••••••••"
+    assert _mask_secret_preview("abcdefghij") == "ab…ij"
+    assert _mask_secret_preview("   ") == ""
 
 
 def test_serialize_text_field_still_returns_stored_value(monkeypatch):

@@ -67,6 +67,10 @@ export interface PasswordFieldConfig extends BaseField {
   type: 'PasswordField';
   value: string;
   placeholder?: string;
+  /** A value is stored. The value itself is never sent back. */
+  hasStoredValue?: boolean;
+  /** Short preview of the stored value (first and last characters), safe to display. */
+  maskedValue?: string;
 }
 
 export interface NumberFieldConfig extends BaseField {

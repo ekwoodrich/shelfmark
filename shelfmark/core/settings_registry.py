@@ -1052,6 +1052,23 @@ def is_value_from_env(field: FieldBase) -> bool:
     return has_env_value
 
 
+def _mask_secret_preview(value: str) -> str:
+    """Short preview of a stored secret: enough to recognise, not enough to use.
+
+    Four leading and four trailing characters of a long key make "is this the key from
+    my account page?" answerable at a glance. Short values reveal nothing at all, so a
+    four-character token cannot be reconstructed from its own preview.
+    """
+    secret = value.strip()
+    if not secret:
+        return ""
+    if len(secret) <= 8:
+        return "•" * len(secret)
+    if len(secret) <= 12:
+        return f"{secret[:2]}…{secret[-2:]}"
+    return f"{secret[:4]}…{secret[-4:]}"
+
+
 def serialize_field(
     field: SettingsField,
     tab_name: str,
@@ -1211,8 +1228,14 @@ def serialize_field(
             value = []
 
         if isinstance(field, PasswordField):
-            # Passwords are masked in the UI and never echoed back to the API.
+            # Passwords are masked in the UI and never echoed back to the API. The stored
+            # value is reduced to a presence flag and a short preview: without them the
+            # field reads as empty whether or not a key is set, which is precisely how a
+            # stored donator key gets "re-entered" needle-threading-style by mistake.
+            stored_secret = value if isinstance(value, str) else ""
             value = ""
+            result["hasStoredValue"] = bool(stored_secret.strip())
+            result["maskedValue"] = _mask_secret_preview(stored_secret)
         elif isinstance(field, TableField) and (
             field.key in TABLE_SECRET_COLUMNS or field.key in TABLE_CREDENTIAL_URL_COLUMNS
         ):
