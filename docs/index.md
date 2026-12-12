@@ -23,6 +23,7 @@ Use the guides below to set up the app, connect your library tools, and understa
 - [MyAnonamouse Enrichment](myanonamouse-enrichment.md)
 - [Library Check](library-check.md)
 - [Custom Scripts](custom-scripts.md)
+- [AA Fast Search](aa-fast-search.md)
 
 ## Developers
 

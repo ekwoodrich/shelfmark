@@ -11,6 +11,11 @@ This module owns that exchange: it keeps the cookie for a few hours per mirror, 
 once when a cached cookie stops being accepted, and returns ``None`` for every failure so
 the caller can fall back to the existing bypasser path. Search results must never depend
 on this optimisation succeeding.
+
+The technique is taken from bitesized/annas-archive-api
+(https://github.com/bitesized/annas-archive-api), which signs in the same way before
+scraping a search page; this is a Python implementation of that idea wired into
+Shelfmark's mirror rotation, parser and bypasser fallback.
 """
 
 from __future__ import annotations
