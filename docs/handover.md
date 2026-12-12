@@ -25,6 +25,7 @@ Local checkout: `~/projects/shelfmark` (moved out of `~/projects/public` on 2026
 | `44115ae` | docs: add the full-target build note to AA Fast Search |
 | `e80e408` | feat(search): collapse duplicate metadata results, with a report |
 | `8c7afc4` | feat(search): combine reader counts across merged metadata duplicates |
+| `8e363fd` | feat(settings): show whether a password field has a stored value |
 
 They sit on top of upstream `088de91`. Upstream moves; rebase rather than merge:
 
@@ -180,6 +181,39 @@ again. Counts accumulate across *Load more* pages.
 **Tested behaviour on live data** (`with_subtitle`): Much Too Promised Land 2→1, Great
 Gatsby 25→19, Sapiens 25→21, Dune 25→23, 1984 25→25 (manga/adaptations left alone).
 
+### 4. Password fields show their stored state (commit `8e363fd`)
+
+**Problem reported.** The Account Donator Key field always rendered blank, even with a key
+configured and in use. There was no way to tell "saved" from "missing" without digging into
+`/config`, which led to re-entering a key that was already there.
+
+**Finding — not a bug, but the payload was under-specified.** `serialize_field()` replaced
+every `PasswordField` value with `""`, deliberately, so secrets are never echoed to the
+browser. A masking convention already existed (`SECRET_PLACEHOLDER = "********"`, an eye
+button that fetches the value through a reveal endpoint) but only per-user override
+payloads (`/api/admin/users/...`, `SelfSettingsModal`) use it; the main settings tab sent
+nothing but the empty string. So the UI had no state to show.
+
+**Fix.** Still no secret leaves the server, but the field now carries two extra values:
+
+- `hasStoredValue: bool`
+- `maskedValue: "75Tf…vsRS"` — `_mask_secret_preview()` in `settings_registry.py`: first
+  and last four characters for values longer than 12, first/last two up to 12, and nothing
+  but dots at 8 or fewer, so a short token cannot be reconstructed from its own preview.
+
+`PasswordField.tsx` renders a green **Saved** chip (or **Set by ENV** when the value comes
+from the environment) with the masked preview, or a rose **Not set** chip when empty, and
+uses the masked preview as the input placeholder. Typing a new value shows "this replaces
+the stored value when you save". The stored value is still `""` in the form, so saving
+untouched sends nothing and cannot overwrite the secret (the backend already skipped empty
+password values); the placeholder is display-only.
+
+The eye button now only renders when it can do something (a reveal handler exists, a value
+was revealed, or the user typed text), instead of appearing on empty global fields.
+
+Global settings still have no "reveal the whole secret" path — the masked preview is the
+verification affordance by design. Per-user override sections keep their reveal endpoint.
+
 ## Settings added by this fork
 
 | Key | Type | Default | Lives in | Notes |
@@ -311,6 +345,11 @@ representative chosen by the merge must be a real provider id (it always is).
   `~/projects/public/shelfmark`; its `.venv` (absolute shebangs) was deleted, so the first
   `uv run` recreates it.
 - **Generated docs pick up local config.** Always regenerate with a clean `CONFIG_DIR`.
+- **Password-field payloads.** Global settings send `value: ""` plus `hasStoredValue` and
+  `maskedValue`; per-user override payloads send `SECRET_PLACEHOLDER` instead. Both are
+  treated as "a value is stored", and both are skipped on save when untouched. Do not
+  start echoing real secrets into either path to fix a display problem — extend the preview
+  or add an explicit reveal endpoint instead.
 
 ## Where things live
 
@@ -322,11 +361,13 @@ representative chosen by the merge must be a real provider id (it always is).
 | `shelfmark/core/metadata_routes.py` | `/api/metadata/search`, `dedupe` response + override |
 | `shelfmark/config/settings.py` | `AA_FAST_SEARCH`, `METADATA_DEDUPE_MODE`, nested option descriptor |
 | `src/frontend/src/components/settings/fields/OrderableListField.tsx` | nested toggle rendering |
+| `src/frontend/src/components/settings/fields/PasswordField.tsx` | stored-secret status chip, masked placeholder, reveal button |
 | `src/frontend/src/hooks/useSearch.ts` | dedupe summary state, `showAllDuplicates` |
 | `src/frontend/src/components/ResultsSection.tsx` | merge report + button |
 | `tests/direct_download/test_aa_fast_search.py` | fast-search unit + integration tests |
 | `tests/metadata/test_duplicate_works.py` | merge rules, representative, reader summing |
 | `tests/core/test_metadata_dedupe_route.py` | route mode/override/report |
+| `tests/core/test_password_field_values.py` | password payload: empty value, presence flag, mask preview |
 | `docs/aa-fast-search.md` | user-facing explanation of the fast path |
 
 ## Suggested next work
