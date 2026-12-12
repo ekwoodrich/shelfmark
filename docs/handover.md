@@ -17,22 +17,21 @@ Local checkout: `~/projects/shelfmark` (moved out of `~/projects/public` on 2026
 
 ## Local commits on `main`
 
+Feature commits (documentation-only commits are interleaved and not listed here;
+`git log --oneline upstream/main..HEAD` is the authoritative list):
+
 | Commit | Subject |
 | --- | --- |
 | `674dddf` | feat(search): sign in for Anna's Archive searches with the donator key |
 | `ec6d85e` | perf(search): fetch AA download counts with 16 connections instead of 5 |
-| `048ffee` | docs: explain AA Fast Search and credit the upstream technique |
-| `44115ae` | docs: add the full-target build note to AA Fast Search |
 | `e80e408` | feat(search): collapse duplicate metadata results, with a report |
 | `8c7afc4` | feat(search): combine reader counts across merged metadata duplicates |
-| `cc4f7cb` | docs: add maintainer handover |
 | `8e363fd` | feat(settings): show whether a password field has a stored value |
-| `42fe01e` | docs(handover): record the password-field status change and its constraint |
 | `daa0308` | fix(settings): keep the stored key's real length in the masked preview |
 | `ca769e2` | feat(settings): reset a saved password deliberately, show the mask in place |
-| `2bf93ca` | docs(handover): record the password reset flow and null clear semantics |
 
-They sit on top of upstream `088de91`. Upstream moves; rebase rather than merge:
+As of 2026-12-12 they sit on top of upstream `088de91`. Upstream moves; rebase rather than
+merge:
 
 ```bash
 cd ~/projects/shelfmark
