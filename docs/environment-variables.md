@@ -3264,7 +3264,7 @@ When language metadata is missing or unknown, parse the distant path (file path 
 
 #### `AA_DONATOR_KEY`
 
-**Account Donator Key**
+**AA Account Donator Key**
 
 Enables fast download access on AA. Get this from your donator account page.
 

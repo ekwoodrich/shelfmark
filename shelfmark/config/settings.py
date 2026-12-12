@@ -1832,7 +1832,7 @@ def download_source_settings() -> list[SettingsField]:
         ),
         PasswordField(
             key="AA_DONATOR_KEY",
-            label="Account Donator Key",
+            label="AA Account Donator Key",
             description="Enables fast download access on AA. Get this from your donator account page.",
         ),
         # Rendered inside the "AA Fast Downloads" item in Fast downloads below, not as its

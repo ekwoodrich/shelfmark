@@ -187,7 +187,7 @@ Gatsby 25→19, Sapiens 25→21, Dune 25→23, 1984 25→25 (manga/adaptations l
 
 ### 4. Password fields show their stored state (commits `8e363fd`, `daa0308`, `ca769e2`)
 
-**Problem reported.** The Account Donator Key field always rendered blank, even with a key
+**Problem reported.** The AA Account Donator Key field always rendered blank, even with a key
 configured and in use. There was no way to tell "saved" from "missing" without digging into
 `/config`, which led to re-entering a key that was already there.
 
@@ -219,7 +219,7 @@ nothing but the empty string. So the UI had no state to show.
 - Reset marks the field cleared (`null` in the form). The input becomes editable and empty,
   a zinc **Not set** chip appears with "The saved value is removed when you save", and the
   clear only happens when the tab is saved.
-- Typing a replacement shows a sky **Replacing** chip, "Saves when you press Save".
+- Typing a replacement shows an amber **Pending Save** chip, "Saves when you press Save".
 - The eye button only renders when it can do something (a reveal handler exists, a value
   was revealed, or the user typed text).
 

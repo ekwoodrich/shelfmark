@@ -8,7 +8,7 @@ afterwards, so a single release list often took 35-45 seconds.
 
 A **signed-in member session is not challenged at all**. The same search URL answers
 with the results table in a couple of seconds. Shelfmark already stores an Anna's
-Archive donator key (Settings → Download Sources → *Account Donator Key*) for fast
+Archive donator key (Settings → Download Sources → *AA Account Donator Key*) for fast
 downloads; AA Fast Search uses that same key for search.
 
 ## What it does
