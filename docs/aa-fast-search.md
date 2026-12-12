@@ -69,3 +69,19 @@ bypasser fallback.
 - [Environment Variables](environment-variables.md) — `AA_DONATOR_KEY`, `AA_FAST_SEARCH`
 - [Browser Sandbox](browser-sandbox.md) — the bypasser this path usually avoids
 - [Troubleshooting](troubleshooting.md)
+
+## Building a local image
+
+When building this fork yourself, name the full target:
+
+```bash
+docker build --target shelfmark -t shelfmark:aa-fast-search .
+```
+
+The last stage in the `Dockerfile` is `shelfmark-lite`, so a plain `docker build .`
+produces the variant without the internal bypasser, with
+`USING_EXTERNAL_BYPASSER=true` baked in. That is not the image this path should fall
+back into: with no reachable FlareSolverr, a challenged search then fails instead of
+solving. Verify with
+`docker image inspect shelfmark:aa-fast-search --format '{{.Config.Env}}'` — no
+`USING_EXTERNAL_BYPASSER` entry means the right one.
