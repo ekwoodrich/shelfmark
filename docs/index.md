@@ -28,6 +28,7 @@ Use the guides below to set up the app, connect your library tools, and understa
 ## Developers
 
 - [Developer Documentation](dev/index.md)
+- [Maintainer Handover](handover.md)
 
 ## Help
 
