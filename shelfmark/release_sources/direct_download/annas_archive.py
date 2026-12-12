@@ -17,6 +17,7 @@ from urllib.parse import quote, urlparse
 import requests
 from bs4 import BeautifulSoup, Tag
 from bs4.element import NavigableString
+from requests.adapters import HTTPAdapter
 
 from shelfmark.bypass.challenge import MAX_CHALLENGE_HTML_CHARS, challenge_marker
 from shelfmark.config.env import DEBUG_SKIP_SOURCES
@@ -856,11 +857,23 @@ def search_books(query: str, filters: SearchFilters) -> tuple[list[BrowseRecord]
 # One search asks for the same md5 once per title variant that finds it, and reopening
 # the release list asks again. A count that is a few minutes old is fine on a list.
 _DOWNLOAD_COUNT_TTL = 300
-_DOWNLOAD_COUNT_WORKERS = 5
+# A results page carries ~50 rows and each count is its own request, so this is what a
+# release list waits on once the search page itself is fast. Measured on 50 rows against
+# annas-archive.gd: 5 -> 11.0 s, 10 -> 6.5 s, 16 -> 4.3 s, 20 -> 4.0 s. Past 16 the mirror's
+# own latency flattens the curve and only the burst grows, so 16 is where this stops.
+_DOWNLOAD_COUNT_WORKERS = 16
 _download_count_cache = CacheService(max_size=2000)
-# Keeps connections to the mirror open between lookups. requests' default pool of 10
-# per host already covers _DOWNLOAD_COUNT_WORKERS.
+# Keeps connections to the mirror open between lookups. requests' default pool is 10 per
+# host, so at 16 workers the surplus connections would be discarded and re-handshaked on
+# every wave - size the pool to the worker count instead.
 _inline_info_session = network.NetworkSession()
+_inline_info_session.mount(
+    "https://",
+    HTTPAdapter(
+        pool_connections=_DOWNLOAD_COUNT_WORKERS,
+        pool_maxsize=_DOWNLOAD_COUNT_WORKERS,
+    ),
+)
 
 
 def _fetch_download_count_inline(book_id: str) -> int | None:
